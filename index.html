@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Noise Gradient Studio</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <style>
+    :root{
+      --bg:#0d0d0f;--panel:#17171b;--panel2:#202026;--text:#f4f4f5;--muted:#9b9ba3;
+      --line:#2b2b32;--accent:#ff4d4f;--radius:18px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+    button,input,select{font:inherit}
+    .app{min-height:100%;display:grid;grid-template-rows:68px 1fr}
+    header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--line);background:rgba(13,13,15,.92);backdrop-filter:blur(14px);position:sticky;top:0;z-index:10}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:-.02em}
+    .mark{width:32px;height:32px;border-radius:10px;object-fit:cover;display:block;flex:none}
+    .header-actions{display:flex;gap:10px}
+    .btn{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:10px 14px;border-radius:12px;cursor:pointer;transition:.18s ease}
+    .btn:hover{transform:translateY(-1px);border-color:#44444d}
+    .btn.primary{background:var(--text);color:#111;border-color:var(--text);font-weight:650}
+    .main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+    .workspace{padding:24px;display:flex;align-items:flex-start;justify-content:center;overflow:auto;background:
+      radial-gradient(circle at 20% 20%,rgba(255,255,255,.025),transparent 25%),
+      linear-gradient(45deg,#101014 25%,transparent 25%),linear-gradient(-45deg,#101014 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#101014 75%),linear-gradient(-45deg,transparent 75%,#101014 75%);background-size:auto,28px 28px,28px 28px,28px 28px,28px 28px;background-position:0 0,0 0,0 14px,14px -14px,-14px 0}
+    .stage-wrap{width:min(100%,1200px);display:flex;flex-direction:column;gap:12px}
+    .stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:24px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.45);background:#1b0010}
+    canvas{width:100%;height:100%;display:block}
+    .beam-guide{position:absolute;left:50%;top:50%;width:44%;height:2px;background:linear-gradient(90deg,rgba(255,255,255,.85),rgba(255,255,255,0));transform-origin:0 50%;pointer-events:none;mix-blend-mode:screen;opacity:.75}
+    .beam-origin{position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 5px rgba(255,255,255,.18);transform:translate(-50%,-50%);pointer-events:none}
+    .statusbar{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;padding:0 4px}
+    aside{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:20px}
+    .section{padding:18px 0;border-bottom:1px solid var(--line)}
+    .section:first-child{padding-top:0}
+    .section:last-child{border-bottom:0}
+    .section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .section-title h3{font-size:14px;margin:0;font-weight:650}
+    .label{font-size:12px;color:var(--muted);margin-bottom:7px;display:flex;justify-content:space-between;gap:12px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    select,.field{width:100%;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 12px;border-radius:10px;outline:none}
+    input[type="range"]{width:100%;accent-color:#f0f0f2}
+    .control{margin-bottom:14px}.control:last-child{margin-bottom:0}
+    .palette{display:flex;flex-direction:column;gap:8px}
+    .swatch-row{display:grid;grid-template-columns:40px 1fr 36px;gap:8px;align-items:center}
+    .swatch{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.16);padding:0;background:none;overflow:hidden;cursor:pointer}
+    .swatch::-webkit-color-swatch-wrapper{padding:0}.swatch::-webkit-color-swatch{border:0}
+    .icon-btn{height:40px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:10px;cursor:pointer}
+    .add-color{width:100%;margin-top:8px;border-style:dashed;color:var(--muted)}
+    .toggle{display:flex;gap:8px}.toggle button{flex:1}
+    .toggle button.active{background:#f4f4f5;color:#111;border-color:#f4f4f5}
+    .small{font-size:12px;color:var(--muted);line-height:1.45}
+    @media(max-width:900px){.main{grid-template-columns:1fr}.workspace{min-height:55vh}.stage-wrap{max-width:760px}aside{border-left:0;border-top:1px solid var(--line)}header{padding:0 14px}.brand span:last-child{display:none}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><img class="mark" src="logo.png" alt="RC logo"><span>RC Cover generator</span></div>
+    <div class="header-actions">
+      <button class="btn" id="randomize">Randomize</button>
+      <button class="btn primary" id="exportBtn">Export PNG</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <main class="workspace">
+      <div class="stage-wrap">
+        <div class="stage" id="stage">
+          <canvas id="canvas"></canvas>
+          <div class="beam-guide" id="beamGuide"></div>
+          <div class="beam-origin" id="beamOrigin"></div>
+        </div>
+        <div class="statusbar"><span id="resolutionLabel">1920 × 1080</span><span>Drag on canvas to move the light source</span></div>
+      </div>
+    </main>
+
+    <aside>
+      <section class="section">
+        <div class="section-title"><h3>Format</h3></div>
+        <div class="toggle" id="formatToggle">
+          <button class="btn active" data-format="wide">1920 × 1080</button>
+          <button class="btn" data-format="square">1080 × 1080</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-title"><h3>Palette</h3></div>
+        <div class="palette" id="palette"></div>
+        <button class="btn add-color" id="addColor">+ Add color</button>
+      </section>
+
+      <section class="section">
+        <div class="section-title"><h3>Light beam</h3></div>
+        <div class="control"><div class="label"><span>Direction</span><span id="angleValue">35°</span></div><input id="angle" type="range" min="0" max="360" value="35"></div>
+        <div class="control"><div class="label"><span>Width</span><span id="widthValue">46%</span></div><input id="beamWidth" type="range" min="5" max="100" value="46"></div>
+        <div class="control"><div class="label"><span>Softness</span><span id="softnessValue">62%</span></div><input id="softness" type="range" min="1" max="100" value="62"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-title"><h3>Adjustments</h3></div>
+        <div class="control"><div class="label"><span>Brightness</span><span id="brightnessValue">100%</span></div><input id="brightness" type="range" min="30" max="200" value="100"></div>
+        <div class="control"><div class="label"><span>Contrast</span><span id="contrastValue">110%</span></div><input id="contrast" type="range" min="50" max="180" value="110"></div>
+        <div class="control"><div class="label"><span>Saturation</span><span id="saturationValue">110%</span></div><input id="saturation" type="range" min="0" max="200" value="110"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-title"><h3>Noise</h3></div>
+        <div class="control"><div class="label"><span>Amount</span><span id="noiseValue">64%</span></div><input id="noise" type="range" min="0" max="100" value="64"></div>
+        <div class="control"><div class="label"><span>Grain size</span><span id="grainValue">2 px</span></div><input id="grain" type="range" min="1" max="8" value="2"></div>
+        <div class="row">
+          <div><div class="label">Seed</div><input id="seed" class="field" type="number" value="348219"></div>
+          <div><div class="label">Noise type</div><select id="noiseType"><option value="color">Color</option><option value="mono">Monochrome</option></select></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="small">Background interface generator v1.0, Red Collar.<br>If you have any questions, dm me @danila.kuznetsov or danila.kuznetsov@redcollar.ru</div>
+      </section>
+    </aside>
+  </div>
+</div>
+<script>
+const state={
+  width:1920,height:1080,angle:35,beamWidth:.46,softness:.62,brightness:1,contrast:1.10,saturation:1.10,
+  noise:.64,grain:2,seed:348219,noiseType:'color',originX:.73,originY:.18,
+  colors:[]
+};
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+const stage=document.getElementById('stage');
+const workspace=document.querySelector('.workspace');
+const stageWrap=document.querySelector('.stage-wrap');
+let raf=0;
+function hexToRgb(hex){const n=parseInt(hex.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255]}
+function lerp(a,b,t){return a+(b-a)*t}
+function clamp(v,a=0,b=1){return Math.max(a,Math.min(b,v))}
+function randInt(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function hash(x,y,s){let n=(x*374761393+y*668265263+s*1442695041)|0;n=(n^(n>>>13))*1274126177;n^=n>>>16;return(n>>>0)/4294967295}
+function smoothstep(a,b,x){x=clamp((x-a)/(b-a));return x*x*(3-2*x)}
+function applySat(r,g,b,s){const l=.2126*r+.7152*g+.0722*b;return[l+(r-l)*s,l+(g-l)*s,l+(b-l)*s]}
+function hslToHex(h,s,l){
+  h=((h%360)+360)%360;s/=100;l/=100;
+  const c=(1-Math.abs(2*l-1))*s;
+  const x=c*(1-Math.abs((h/60)%2-1));
+  const m=l-c/2;
+  let r=0,g=0,b=0;
+  if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
+  const toHex=v=>Math.round((v+m)*255).toString(16).padStart(2,'0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+function generateRandomPalette(){
+  const baseHue=Math.random()*360;
+  const scheme=['analogous','split','coolWarm'][randInt(0,2)];
+  const count=randInt(3,5);
+  const shift=(min,max)=>min+Math.random()*(max-min);
+  const palette=[];
+
+  const accentHue = scheme==='split'
+    ? baseHue + (Math.random()>.5 ? shift(24,54) : shift(-54,-24))
+    : scheme==='coolWarm'
+      ? baseHue + shift(140,200)
+      : baseHue + shift(10,28);
+
+  const supportHue = scheme==='coolWarm'
+    ? baseHue + shift(-18,18)
+    : baseHue + shift(-34,34);
+
+  // Dark restrained palettes intended to keep white text readable.
+  palette.push(hslToHex(baseHue + shift(-10,10), randInt(35,68), randInt(4,9)));
+  palette.push(hslToHex(baseHue + shift(-12,12), randInt(45,76), randInt(10,18)));
+  palette.push(hslToHex(accentHue, randInt(48,78), randInt(22,34)));
+
+  if(count>=4){
+    palette.push(hslToHex(supportHue, randInt(28,62), randInt(14,24)));
+  }
+  if(count>=5){
+    palette.push(hslToHex(accentHue + shift(-18,18), randInt(35,62), randInt(18,28)));
+  }
+
+  return palette;
+}
+function samplePalette(t){
+  t=clamp(t);const cols=state.colors.map(hexToRgb);if(cols.length===1)return cols[0];
+  const p=t*(cols.length-1),i=Math.min(cols.length-2,Math.floor(p)),f=p-i;
+  return[lerp(cols[i][0],cols[i+1][0],f),lerp(cols[i][1],cols[i+1][1],f),lerp(cols[i][2],cols[i+1][2],f)]
+}
+function render(targetCanvas=canvas,full=false){
+  const maxPreview=full?Infinity:960;let w=state.width,h=state.height;
+  if(!full){const sc=Math.min(1,maxPreview/w,maxPreview/h);w=Math.max(1,Math.round(w*sc));h=Math.max(1,Math.round(h*sc));}
+  targetCanvas.width=w;targetCanvas.height=h;const c=targetCanvas.getContext('2d',{alpha:false});
+  const img=c.createImageData(w,h),d=img.data,ang=state.angle*Math.PI/180,dx=Math.cos(ang),dy=Math.sin(ang),px=-dy,py=dx;
+  const aspect=w/h,grain=Math.max(1,state.grain*(w/state.width));
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const nx=x/w,ny=y/h,rx=(nx-state.originX)*aspect,ry=ny-state.originY;
+    const along=rx*dx+ry*dy,cross=Math.abs(rx*px+ry*py);
+    const beam=smoothstep(state.beamWidth,0,cross/(.7+state.softness*.5))*smoothstep(-.55,.35,along);
+    const radial=Math.exp(-((rx*rx+ry*ry)/(0.10+state.softness*.36)));
+    const baseT=clamp(.12+nx*.50+ny*.30+beam*.36+radial*.18);
+    let [r,g,b]=samplePalette(baseT);
+    const light=1+beam*(.55+state.brightness*.35)+radial*.18;
+    r*=light;g*=light;b*=light;
+    const gx=Math.floor(x/grain),gy=Math.floor(y/grain),n1=hash(gx,gy,state.seed),n2=hash(gx+711,gy+193,state.seed),n3=hash(gx+97,gy+977,state.seed);
+    const amp=state.noise*88;
+    if(state.noiseType==='mono'){const n=(n1-.5)*amp;r+=n;g+=n;b+=n}else{r+=(n1-.5)*amp;g+=(n2-.5)*amp;b+=(n3-.5)*amp}
+    [r,g,b]=applySat(r,g,b,state.saturation);
+    r=((r/255-.5)*state.contrast+.5)*255*state.brightness;
+    g=((g/255-.5)*state.contrast+.5)*255*state.brightness;
+    b=((b/255-.5)*state.contrast+.5)*255*state.brightness;
+    const i=(y*w+x)*4;d[i]=clamp(r/255)*255;d[i+1]=clamp(g/255)*255;d[i+2]=clamp(b/255)*255;d[i+3]=255;
+  }
+  c.putImageData(img,0,0)
+}
+function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>render())}
+function updateStageWrapSize(){
+  if(window.innerWidth<=900){
+    stageWrap.style.width='';
+    return;
+  }
+  const headerH=document.querySelector('header').offsetHeight;
+  const statusH=document.querySelector('.statusbar').offsetHeight || 20;
+  const availableHeight=window.innerHeight-headerH-48-statusH-12-8;
+  const availableWidth=workspace.clientWidth-48;
+  const ratio=state.width/state.height;
+  const widthByHeight=Math.max(320,availableHeight*ratio);
+  const finalWidth=Math.max(320, Math.min(1200, availableWidth, widthByHeight));
+  stageWrap.style.width=finalWidth+'px';
+}
+function syncGuide(){
+  document.getElementById('beamGuide').style.transform=`rotate(${state.angle}deg)`;
+  const o=document.getElementById('beamOrigin');o.style.left=(state.originX*100)+'%';o.style.top=(state.originY*100)+'%';
+}
+function bindRange(id,key,format,transform=v=>+v){const el=document.getElementById(id),out=document.getElementById(id+'Value');el.addEventListener('input',()=>{state[key]=transform(el.value);out.textContent=format(el.value);if(id==='angle')syncGuide();schedule()})}
+bindRange('angle','angle',v=>v+'°');
+bindRange('beamWidth','beamWidth',v=>v+'%',v=>+v/100);
+bindRange('softness','softness',v=>v+'%',v=>+v/100);
+bindRange('brightness','brightness',v=>v+'%',v=>+v/100);
+bindRange('contrast','contrast',v=>v+'%',v=>+v/100);
+bindRange('saturation','saturation',v=>v+'%',v=>+v/100);
+bindRange('noise','noise',v=>v+'%',v=>+v/100);
+bindRange('grain','grain',v=>v+' px');
+document.getElementById('seed').addEventListener('input',e=>{state.seed=+e.target.value||1;schedule()});
+document.getElementById('noiseType').addEventListener('change',e=>{state.noiseType=e.target.value;schedule()});
+function renderPalette(){const wrap=document.getElementById('palette');wrap.innerHTML='';state.colors.forEach((color,i)=>{const row=document.createElement('div');row.className='swatch-row';row.innerHTML=`<input class="swatch" type="color" value="${color}"><input class="field hex" value="${color.toUpperCase()}" maxlength="7"><button class="icon-btn" title="Remove">×</button>`;const cp=row.children[0],hex=row.children[1],rm=row.children[2];cp.oninput=e=>{state.colors[i]=e.target.value;hex.value=e.target.value.toUpperCase();schedule()};hex.onchange=e=>{if(/^#[0-9A-Fa-f]{6}$/.test(e.target.value)){state.colors[i]=e.target.value;cp.value=e.target.value;schedule()}else e.target.value=state.colors[i].toUpperCase()};rm.onclick=()=>{if(state.colors.length>2){state.colors.splice(i,1);renderPalette();schedule()}};wrap.appendChild(row)})}
+document.getElementById('addColor').onclick=()=>{if(state.colors.length<6){state.colors.push('#ffffff');renderPalette();schedule()}};
+document.querySelectorAll('#formatToggle button').forEach(btn=>btn.onclick=()=>{document.querySelectorAll('#formatToggle button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(btn.dataset.format==='wide'){state.width=1920;state.height=1080;stage.style.aspectRatio='16/9'}else{state.width=1080;state.height=1080;stage.style.aspectRatio='1/1'}document.getElementById('resolutionLabel').textContent=`${state.width} × ${state.height}`;updateStageWrapSize();schedule()});
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);moveOrigin(e)});stage.addEventListener('pointermove',e=>{if(e.buttons)moveOrigin(e)});
+function moveOrigin(e){const r=stage.getBoundingClientRect();state.originX=clamp((e.clientX-r.left)/r.width);state.originY=clamp((e.clientY-r.top)/r.height);syncGuide();schedule()}
+document.getElementById('randomize').onclick=()=>{
+  state.seed=Math.floor(Math.random()*999999);
+  state.angle=Math.floor(Math.random()*361);
+  state.originX=Math.random();
+  state.originY=Math.random();
+  state.colors=generateRandomPalette();
+  document.getElementById('seed').value=state.seed;
+  document.getElementById('angle').value=state.angle;
+  document.getElementById('angleValue').textContent=state.angle+'°';
+  renderPalette();
+  syncGuide();
+  schedule()
+};
+document.getElementById('exportBtn').onclick=()=>{const out=document.createElement('canvas');render(out,true);out.toBlob(blob=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`noise-gradient-${state.width}x${state.height}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},'image/png')};
+window.addEventListener('resize', updateStageWrapSize);
+state.colors=generateRandomPalette();
+updateStageWrapSize();
+renderPalette();syncGuide();render();
+</script>
+</body>
+</html>
